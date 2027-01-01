@@ -26,6 +26,18 @@ Each question is assigned to all three arms. We ask for two facts with a source 
 
 Before collecting responses, freeze a reference record for each task using two reviewers. Record both expected facts, units, accepted equivalents, primary URLs, access time, region and short supporting passages with table headers. Verify all tasks are answerable within scope. Revise any invalid task **before** freezing the catalog. Keep reference records away from agents. Do not silently drop changed or hard pages.
 
+## Inspect seven pages without a model
+
+For a quick diagnostic, build the reader and run this command from the project root. It sends GET requests to seven fixed public URLs and writes excerpts to a new local directory.
+
+```sh
+python3 -m bench.probe public runs/probe
+```
+
+[The probe](probe.py) takes one task per category. For each page it runs the full question first, then asks shorter questions against the same pinned copy offline. It uses no LLM, account or Gainflow calls. Check the two required facts in `initial.excerpts` and `followups` and note which needed another read of the snapshot. Check for wrong rows and regions even if the request succeeded.
+
+These follow-ups were written after inspecting example outputs. Their combined text budget is larger. This is a debugging aid with supplied URLs, excluded from the three-arm evaluation. It cannot establish a quality or cost advantage.
+
 ## Run
 
 From the repository root, preview the schedule without network or model calls.

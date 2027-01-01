@@ -25,6 +25,8 @@ python3 demo.py 100 https://developers.cloudflare.com/r2/pricing/ \
 
 This deliberately maximizes overlap. A reader start can involve redirects. The counts measure local work, not HTTP traffic, answer accuracy or model savings. The demo uses no LLM, browser profile or Gainflow API. The [research benchmark](bench/README.md) asks what happens when agents choose sources themselves.
 
+Want to try different kinds of pages? [Inspect seven public URLs across six categories](bench/README.md#inspect-seven-pages-without-a-model) and compare a broad question with narrower offline follow-ups.
+
 ## Connect an agent
 
 Generate a local server entry for a trusted project.

@@ -9,6 +9,9 @@ import unittest
 from unittest.mock import patch
 from subprocess import CompletedProcess
 from bench import run
+from bench.probe import probe
+from base import digest
+import time
 from bench.score import score, load, citation_shape
 from evidence import atomic
 
@@ -53,6 +56,31 @@ def fake(args, **kw):
 
 
 class Bench(unittest.TestCase):
+    @patch("market.request_page", side_effect=AssertionError("unexpected provider"))
+    @patch("swarm.get_doc")
+    def test_known_pages(self, reader, provider):
+        def sample(root, engine, url):
+            text = "A public document about pricing and service limits."
+            return dict(
+                text=text, url=url, status=200, sha=digest(text), received=time.time()
+            )
+
+        reader.side_effect = sample
+        with tempfile.TemporaryDirectory() as b, contextlib.redirect_stdout(
+            io.StringIO()
+        ):
+            target = Path(b) / "results"
+            probe(run.catalog(), target)
+            data = [load(p) for p in target.glob("*.json")]
+            self.assertEqual(len({d["task"]["category"] for d in data}), 6)
+            self.assertEqual(sum(d["counts"]["pinned"] for d in data), 12)
+            self.assertEqual(reader.call_count, 7)
+            provider.assert_not_called()
+            for page in [p for d in data for p in d["pages"]]:
+                for f in page["followups"]:
+                    self.assertEqual(page["initial"]["pin"], f["result"]["pin"])
+                    self.assertEqual(f["result"]["route"], "pinned")
+
     def test_schedule(self):
         tasks = run.catalog()
         self.assertEqual(len(tasks), 24)
