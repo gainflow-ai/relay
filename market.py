@@ -28,17 +28,40 @@ class Market:
             raise ValueError("Expected country, currency, and a call limit of 1 to 100")
 
 
+_AMOUNT = r"\d+(?:[.,]\d+)*"
+_SPACE = r"[\s*\x60\\]{0,8}"
+_SYMBOLS = {"EUR": "€", "GBP": "£", "PLN": "zł", "JPY": "¥"}
+_FOREIGN = re.compile(
+    r"(?:\b(?:CAD|AUD|NZD|HKD|SGD|BRL|MXN|INR|PLN|EUR|GBP|JPY|CHF)\b"
+    r"|(?:CA|AU|NZ|HK|S|C|A|R|MX)\$|zł|€|£|¥|₹)",
+    re.I,
+)
+
+
 def currency_seen(text, currency):
-    # A currency is a routing hint. A human or agent still checks locale and terms.
-    if re.search(r"\b" + currency + r"\b", text, re.I):
-        return True
-    symbols = {"USD": r"US\$|\$(?=\s*\d)", "PLN": r"zł", "EUR": "€", "GBP": "£"}
-    if currency == "USD" and re.search(
-        r"(?i)\b(?:PLN|CAD|AUD|NZD|HKD|SGD|BRL|MXN|EUR|GBP)\b|(?:CA|AU|NZ|HK|S|C|A|R)\$|zł|€|£",
-        text,
-    ):
+    """Match money next to an amount, not a currency menu or metadata token."""
+    code = currency.upper()
+    if not re.fullmatch(r"[A-Z]{3}", code):
         return False
-    return currency in symbols and bool(re.search(symbols[currency], text, re.I))
+    marker = rf"(?<![A-Za-z]){code}(?![A-Za-z])"
+    if code in _SYMBOLS:
+        marker = rf"(?:{marker}|{_SYMBOLS[code]})"
+    if code == "USD":
+        marker = rf"(?:{marker}|(?<![A-Za-z])US\$)"
+    if re.search(
+        rf"(?:{marker}{_SPACE}{_AMOUNT}|{_AMOUNT}{_SPACE}{marker})", text, re.I
+    ):
+        return True
+    if code != "USD":
+        return False
+    # A bare dollar sign is ambiguous on mixed-currency pages. Require an
+    # explicit US marker there, but ignore unrelated currency menu entries.
+    for match in re.finditer(rf"(?<![a-zA-Z])\${_SPACE}{_AMOUNT}", text):
+        start, end = match.span()
+        if not _FOREIGN.search(text[max(start - 12, 0) : end + 8]):
+            # Ignore generic currency metadata attached to a different price.
+            return True
+    return False
 
 
 def reserve(root, limit):

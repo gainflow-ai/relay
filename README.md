@@ -39,13 +39,13 @@ Merge the printed `mcpServers.relay` entry into your local Claude Code `.mcp.jso
 
 Give clients the same private directory, swarm name and set of exact public hosts. Each client starts a small Python process. File locks coordinate reads on this machine. The reader mode and optional market also separate caches.
 
-Ask the first agent to call `mcp__relay__read` with these arguments.
+Ask each agent to send the URL it chose and its own question together to `mcp__relay__read`. Relay checks for a shared copy in the same call. Agents do not need to look up the page first or pass a snapshot ID to each other.
 
 ```json
 {"url":"https://developers.cloudflare.com/r2/pricing/","question":"What does Infrequent Access retrieval cost per GB?"}
 ```
 
-Another agent can check recent documents without any network request.
+If an agent has no URL, it can optionally check recent documents offline.
 
 ```json
 {"question":"How many Class A operations are included in the R2 free tier?"}
@@ -59,13 +59,14 @@ A reviewer can ask about the version cited by the first agent, even after the pa
 
 Use a short English `question` (up to 350 characters) with at most one of `url` or `pin`. Only a URL can trigger a fetch. Question-only matching is conservative and biased toward numerical facts. On an empty result, supply a URL or report missing evidence.
 
-Each excerpt has a source span `[start, end)` in Unicode characters of the extracted text. Table headings are separate context. Pins identify URL and text, so two unchanged reads can have the same pin. Keep the URL, pin, span, column names and quote together. Verify the plan, unit, period and region before using a number. A pin cannot certify that a publisher's claim is true.
+Each excerpt has a source span `[start, end)` in Unicode characters of the extracted text. Table headings are separate context. Pins identify URL and text, so two unchanged reads can have the same pin. When looking up two details, number them (1) and (2) in one question so the reader can look for separate passages. Keep the URL, pin, span, column names and quote together. Never join disjoint spans into one quote. Verify the plan, unit, period and region before using a number. A pin cannot certify that a publisher's claim is true.
 
 ```sh
 python3 swarm.py stats .relay-docs my-project developers.cloudflare.com
 ```
 
 - `miss` starts a new read. `join` waited for a concurrent read. `hit` reused a completed read.
+- `related` offers a different recent document after a failed read or during backoff. It requires a matching pinned copy on the same host. Check the context and cite the returned `url`. The failed address is recorded as `requested_url`.
 - `local` and `empty` count question-only lookups. `pinned` counts explicit snapshot reads.
 - A successful read is reusable for 30 minutes. Failed reads have a 20-second backoff. Pins and local data stay on disk until you remove the directory.
 
@@ -80,7 +81,7 @@ python3 swarm.py market-stats .relay-region shop US USD 2 stripe.com
 
 This prints a separate server configuration and its counters. Using that configuration with `GAINFLOW_API_KEY` in the server environment **can incur charges**. Keep the key out of files and prompts. The standard `config` path ignores it.
 
-Here `2` caps attempts across processes in this scope, including failures. It does not cap dollars or credits. Use the same limit everywhere. A new directory, swarm, host set, mode or market gets a new counter. Deleting the directory also resets it. A currency symbol can match multiple markets. Check the actual merchant country, taxes and billing terms. The adapter has mock tests only. It is excluded from the default benchmark.
+Here `2` caps attempts across processes in this scope, including failures. It does not cap dollars or credits. Use the same limit everywhere. A new directory, swarm, host set, mode or market gets a new counter. Deleting the directory also resets it. Relay looks for a currency code or symbol next to an amount. A currency selector alone is insufficient. A nearby foreign currency marker can disqualify an ambiguous dollar amount. Different markets can still use the same symbol. Check the actual merchant country, taxes and billing terms. The adapter has mock tests only. It is excluded from the default benchmark.
 
 ## Boundaries
 

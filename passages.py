@@ -109,6 +109,46 @@ def source(root, d):
         )
 
 
+VERSION_TOKEN = re.compile(r"(?<![\w.])v?(\d+(?:\.\d+){1,4})(?!\w|\.\d)", re.I)
+PRICE = re.compile(
+    r"(?:[$€£¥]|\b(?:USD|EUR|GBP|PLN))\s*[\d.,]+|\b\d+(?:[.,]\d+)?\s*(?:USD|EUR|GBP|PLN|zł|€|£)",
+    re.I,
+)
+FLAG = re.compile(r"(?<![\w-])-{1,2}[a-zA-Z][\w-]*")
+PRICE_QUERY = re.compile(
+    r"\b(?:monthly|annual|annually|billed|rates?|fee|usd|costs?|pric(?:e|ing))\b", re.I
+)
+
+
+def anchors(text, query):
+    """Reward literal release numbers, nearby prices and named CLI switches."""
+    score = 0.0
+    versions = set(VERSION_TOKEN.findall(query))
+    if versions:
+        exact = versions.intersection(VERSION_TOKEN.findall(text))
+        score += 2.6 if exact else -1.6
+    if PRICE_QUERY.search(query) and PRICE.search(text):
+        score += 0.95
+    if re.search(r"\b(?:option|flags?|switch|command)\b", query, re.I) and FLAG.search(
+        text
+    ):
+        score += 0.75
+    return score
+
+
+def compactness(seq, terms):
+    """Count distinct requested terms in the densest short passage."""
+    if len(terms) < 2:
+        return 0
+    best = 0
+    for j, w in enumerate(seq):
+        if w in terms:
+            best = max(best, len(terms.intersection(seq[j : j + 14])))
+            if best == len(terms):
+                break
+    return (best - 1) / max(1, len(terms) - 1)
+
+
 def narrow(x, q, limit=335, query=""):
     s = x["text"]
     left = 0
@@ -129,7 +169,10 @@ def narrow(x, q, limit=335, query=""):
             body = s[i : i + limit]
             seq = tokens(body)
             return (
-                len(q.intersection(seq)) + 1.4 * (dates and bool(DATE.search(body))),
+                len(q.intersection(seq))
+                + 1.4 * (dates and bool(DATE.search(body)))
+                + anchors(body, query)
+                + 0.6 * compactness(seq, q),
                 int("status" in q and bool(STATUS.search(body))),
                 int(amount(body)),
                 sum(w in q for w in seq),
@@ -162,6 +205,14 @@ BOILERPLATE = re.compile(
 
 
 def facets(question):
+    numbered = re.split(r"(?:^|\s)(?:\(\d{1,2}\)|\d{1,2}[.)])\s+", question)
+    if 3 <= len(numbered) <= 4 and all(s.strip() for s in numbered[1:]):
+        return [s.strip() for s in numbered[1:]]
+    versions = list(dict.fromkeys(VERSION_TOKEN.findall(question)))
+    if 2 <= len(versions) <= 3 and re.search(
+        r"\b(dates?|released?|when|published)\b", question, re.I
+    ):
+        return ["release date " + v for v in versions]
     # Score each requested fact before filling spare space with alternatives.
     # In a multi-sentence request the last sentence often names the fields.
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", question)
@@ -262,6 +313,7 @@ def choose(root, docs, qs, strict=False, budget=2100):
                 val += 0.45
             val -= len(row["text"]) / 900
             val += context_score(row, q, f, common)
+            val += anchors(row["text"], q) + 1.1 * compactness(t, f)
             key = (cov >= 0.72 and cash and len(words) >= min(2, len(f))) or (
                 cov >= 0.99 and cash and len(words) > 0
             )
@@ -294,7 +346,7 @@ def choose(root, docs, qs, strict=False, budget=2100):
     cost = 0
     for n, i in dict.fromkeys(order):
         y = narrow(
-            rows[n], keys[i], 260 if strict else 288 if len(qs) > 1 else 310, qs[i]
+            rows[n], keys[i], 260 if strict else 263 if len(qs) > 1 else 282, qs[i]
         )
         if any(
             t["sha"] == y["sha"]
@@ -303,7 +355,9 @@ def choose(root, docs, qs, strict=False, budget=2100):
             for t in selected
         ):
             continue
-        if any(y["text"] == t["text"] for t in selected):
+        if any(
+            y["text"] == t["text"] and y["heading"] == t["heading"] for t in selected
+        ):
             continue
         size = len(y["text"]) + (
             len(y["heading"])

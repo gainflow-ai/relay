@@ -63,7 +63,7 @@ def prompt(t, arm):
     read = (
         "Use WebFetch."
         if arm == "webfetch"
-        else "Use mcp__relay__read first. You can ask a question without a URL for prior evidence. Use WebFetch if needed."
+        else "Use mcp__relay__read with url and question together first. Use WebFetch if needed."
     )
     return (
         f"Research {t['topic']} on official public sources only. {t['question']}\n"
