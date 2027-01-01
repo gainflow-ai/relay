@@ -5,7 +5,7 @@ import json
 import collections
 import math
 from base import digest, validate, norm
-from evidence import indexed
+from evidence import indexed, plain
 from pathlib import Path
 
 SKIP = set(
@@ -13,6 +13,13 @@ SKIP = set(
 )
 ALIASES = {}
 for group in (
+    "release releases released ship shipped",
+    "launch launches launched",
+    "retire retired retirement retiring",
+    "final last",
+    "group groups batch batches",
+    "quota quotas limit limits",
+    "status statuses",
     "email emails messages message",
     "annually annual yearly",
     "max maximum",
@@ -30,7 +37,7 @@ for group in (
     "price pricing costs cost prices",
     "automation automated",
     "team teams",
-    "limits limit limited",
+    "quota limits limit limited",
     "logs logging log",
     "minutes minute min mins",
     "files file",
@@ -102,7 +109,7 @@ def source(root, d):
         )
 
 
-def narrow(x, q, limit=335):
+def narrow(x, q, limit=335, query=""):
     s = x["text"]
     left = 0
     right = len(s)
@@ -112,11 +119,18 @@ def narrow(x, q, limit=335):
             min(len(s) - limit, max(0, m.start() - 90)) for m in matches
         ]
 
+        dates = bool(
+            re.search(
+                r"\b(?:date|launch|launched|ship|released|when|year)\b", query, re.I
+            )
+        )
+
         def score(i):
             body = s[i : i + limit]
             seq = tokens(body)
             return (
-                len(q.intersection(seq)),
+                len(q.intersection(seq)) + 1.4 * (dates and bool(DATE.search(body))),
+                int("status" in q and bool(STATUS.search(body))),
                 int(amount(body)),
                 sum(w in q for w in seq),
                 -i,
@@ -133,9 +147,80 @@ def narrow(x, q, limit=335):
     return dict(x, text=s[left:right], lo=x["lo"] + left, hi=x["lo"] + right)
 
 
+DATE = re.compile(
+    r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? +\d{1,2}\b|\b(?:19|20)\d{2}[-/]\d{1,2}\b",
+    re.I,
+)
+STATUS = re.compile(
+    r"\b(?:experimental|stable|alpha|beta|preview|deprecated|obsolete|unsupported|generally available|end of life)\b",
+    re.I,
+)
+BOILERPLATE = re.compile(
+    r"\b(?:all rights reserved|privacy policy|site map|sitemap|accessibility statement|follow us|terms of use|last updated)\b",
+    re.I,
+)
+
+
+def facets(question):
+    # Score each requested fact before filling spare space with alternatives.
+    # In a multi-sentence request the last sentence often names the fields.
+    sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z])", question)
+    if len(sentences) > 1 and re.search(
+        r"^(give|state|find|report|what|when|how|which)\b", sentences[-1], re.I
+    ):
+        question = sentences[-1]
+    parts = re.split(r"(?i)\s*(?:[?;]|\band\b|\bversus\b)\s*", question)
+    parts = [s for s in parts if meaningful(s.strip())]
+    return parts[:3] if len(parts) > 1 else [question]
+
+
+def context_score(row, query, terms, common):
+    text = row["text"]
+    visible = plain(text) if row["heading"] else text
+    value = -2.4 if BOILERPLATE.search(visible) else 0
+    if row["heading"] and "|" in visible:
+        # A short keyed row is more reliable than an unrelated example with many numbers.
+        label = set(tokens(visible.split("|")[1]))
+        local = terms - common
+        if label & (local or terms):
+            value += 1.15 + 1.05 * (len(visible) < 125) + 0.6 * (len(label & terms) > 1)
+        if len(visible) > 330:
+            value -= 0.5
+    if "status" in terms and STATUS.search(visible):
+        value += 2.2
+    if DATE.search(visible) and re.search(
+        r"\b(?:when|date|month|year|launched|ship|released)\b", query, re.I
+    ):
+        value += 1.9
+        if re.search(
+            r"\b(?:launch|released?|published|shipped|announced)\b.{0,30}"
+            + "(?:"
+            + DATE.pattern
+            + ")",
+            visible,
+            re.I,
+        ):
+            value += 0.7
+    if re.search(r"\b(?:reason|why|cause)\b", query, re.I):
+        if re.search(
+            r"\b(?:caused|due to|because|after|lack of|ran out|run out|result of|led to)\b",
+            visible,
+            re.I,
+        ):
+            value += 1.75
+    if re.search(r"\b(?:what|when|how|why|which)\b", query, re.I) and re.search(
+        r"(?:\s[:=]\s|\s+if\s+|\s+will\s+|¶)", visible
+    ):
+        value += 0.24
+    return value
+
+
 def choose(root, docs, qs, strict=False, budget=2100):
     rows = [x for d in docs for x in source(root, d)]
+    if not strict and len(qs) == 1:
+        qs = facets(qs[0])
     keys = [meaningful(q) for q in qs]
+    common = set.intersection(*keys) if len(keys) > 1 else set()
     if not rows:
         return [], "no_material"
     texts = [tokens(x["text"]) for x in rows]
@@ -176,6 +261,7 @@ def choose(root, docs, qs, strict=False, budget=2100):
             ):
                 val += 0.45
             val -= len(row["text"]) / 900
+            val += context_score(row, q, f, common)
             key = (cov >= 0.72 and cash and len(words) >= min(2, len(f))) or (
                 cov >= 0.99 and cash and len(words) > 0
             )
@@ -201,17 +287,19 @@ def choose(root, docs, qs, strict=False, budget=2100):
                 score, good, neg = s[rank]
                 if strict and not good:
                     continue
-                order.append(-neg)
+                order.append((-neg, i))
     if not order and not strict:
-        order = [0, 1] if len(rows) > 1 else [0]
+        order = [(j, 0) for j in range(min(2, len(rows)))]
     selected = []
     cost = 0
-    for n in dict.fromkeys(order):
-        y = narrow(rows[n], set.union(*keys), 260 if strict else 310)
+    for n, i in dict.fromkeys(order):
+        y = narrow(
+            rows[n], keys[i], 260 if strict else 288 if len(qs) > 1 else 310, qs[i]
+        )
         if any(
             t["sha"] == y["sha"]
             and min(t["hi"], y["hi"]) - max(t["lo"], y["lo"])
-            > 0.52 * min(len(t["text"]), len(y["text"]))
+            > 0.38 * min(len(t["text"]), len(y["text"]))
             for t in selected
         ):
             continue
