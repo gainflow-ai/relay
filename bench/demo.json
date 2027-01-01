@@ -1,0 +1,14 @@
+{
+  "url": "https://developers.cloudflare.com/r2/pricing/",
+  "clients": 100,
+  "questions": 5,
+  "pins": 1,
+  "distinct_views": 5,
+  "seconds_with_startup": 2.0276,
+  "seconds_after_ready": 0.5875,
+  "events": {
+    "join": 99,
+    "reader_starts": 1,
+    "miss": 1
+  }
+}

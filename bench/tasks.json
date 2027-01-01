@@ -1,0 +1,232 @@
+[
+  {
+    "id": "docs-1a",
+    "category": "docs",
+    "topic": "Python itertools",
+    "hosts": [
+      "docs.python.org"
+    ],
+    "question": "In Python 3.13, what does batched do with an incomplete final group by default, and with strict enabled?"
+  },
+  {
+    "id": "docs-1b",
+    "category": "docs",
+    "topic": "Python itertools",
+    "hosts": [
+      "docs.python.org"
+    ],
+    "question": "For Python 3.13 pairwise, how many pairs come from n inputs and what happens for fewer than two inputs?"
+  },
+  {
+    "id": "docs-2a",
+    "category": "docs",
+    "topic": "PostgreSQL 17",
+    "hosts": [
+      "www.postgresql.org"
+    ],
+    "question": "For a standard PostgreSQL 17 build, what is the identifier length limit in bytes, and what happens to longer names?"
+  },
+  {
+    "id": "docs-2b",
+    "category": "docs",
+    "topic": "PostgreSQL 17",
+    "hosts": [
+      "www.postgresql.org"
+    ],
+    "question": "For PostgreSQL 17, what is the default table column limit and what can reduce the usable number?"
+  },
+  {
+    "id": "research-1a",
+    "category": "research",
+    "topic": "NASA Kepler mission and its successor",
+    "hosts": [
+      "science.nasa.gov",
+      "www.nasa.gov"
+    ],
+    "question": "Find a NASA account of Kepler's retirement and a second NASA page on TESS. Give the reported reason for retirement and the launch month of TESS."
+  },
+  {
+    "id": "research-1b",
+    "category": "research",
+    "topic": "NASA Kepler mission and its successor",
+    "hosts": [
+      "science.nasa.gov",
+      "www.nasa.gov"
+    ],
+    "question": "Use different NASA mission pages. Give the launch year of Kepler and the number of cameras on TESS."
+  },
+  {
+    "id": "research-2a",
+    "category": "research",
+    "topic": "ESA Rosetta and Philae",
+    "hosts": [
+      "www.esa.int",
+      "sci.esa.int"
+    ],
+    "question": "Use two distinct ESA sources. What date did Philae first touch down, and on what date did Rosetta's mission end?"
+  },
+  {
+    "id": "research-2b",
+    "category": "research",
+    "topic": "ESA Rosetta and Philae",
+    "hosts": [
+      "www.esa.int",
+      "sci.esa.int"
+    ],
+    "question": "Use two distinct ESA sources. State Rosetta's launch vehicle and identify the comet Philae landed on."
+  },
+  {
+    "id": "pricing-1a",
+    "category": "pricing",
+    "topic": "Cloudflare R2",
+    "hosts": [
+      "developers.cloudflare.com",
+      "www.cloudflare.com"
+    ],
+    "question": "For R2 Standard, give the monthly free storage amount and the included monthly Class A operations."
+  },
+  {
+    "id": "pricing-1b",
+    "category": "pricing",
+    "topic": "Cloudflare R2",
+    "hosts": [
+      "developers.cloudflare.com",
+      "www.cloudflare.com"
+    ],
+    "question": "For R2 Infrequent Access, give minimum storage duration and the retrieval rate per GB in USD."
+  },
+  {
+    "id": "pricing-2a",
+    "category": "pricing",
+    "topic": "Supabase",
+    "hosts": [
+      "supabase.com"
+    ],
+    "question": "For the Free plan, report included file storage and the database size per project. Include units."
+  },
+  {
+    "id": "pricing-2b",
+    "category": "pricing",
+    "topic": "Supabase",
+    "hosts": [
+      "supabase.com"
+    ],
+    "question": "For Pro Auth, give the monthly active users included and the USD overage per additional user."
+  },
+  {
+    "id": "tables-1a",
+    "category": "tables",
+    "topic": "AWS Lambda quotas",
+    "hosts": [
+      "docs.aws.amazon.com",
+      "aws.amazon.com"
+    ],
+    "question": "Compare the maximum standard synchronous non-streaming request payload with the asynchronous request payload. Give both sizes."
+  },
+  {
+    "id": "tables-1b",
+    "category": "tables",
+    "topic": "AWS Lambda quotas",
+    "hosts": [
+      "docs.aws.amazon.com",
+      "aws.amazon.com"
+    ],
+    "question": "What are the maximum layers per function and the maximum uncompressed ZIP deployment size including layers?"
+  },
+  {
+    "id": "tables-2a",
+    "category": "tables",
+    "topic": "Redis Cloud Essentials",
+    "hosts": [
+      "redis.io"
+    ],
+    "question": "For the free Essentials database, what are the memory capacity and the maximum concurrent connections?"
+  },
+  {
+    "id": "tables-2b",
+    "category": "tables",
+    "topic": "Redis Cloud Essentials",
+    "hosts": [
+      "redis.io"
+    ],
+    "question": "For the 250 MB and 1 GB Essentials databases, report the respective maximum concurrent connections."
+  },
+  {
+    "id": "releases-1a",
+    "category": "releases",
+    "topic": "Python 3.12.0 and 3.13.0",
+    "hosts": [
+      "www.python.org",
+      "docs.python.org"
+    ],
+    "question": "When did Python 3.12.0 final ship and which PEP introduced the type parameter syntax in that release?"
+  },
+  {
+    "id": "releases-1b",
+    "category": "releases",
+    "topic": "Python 3.12.0 and 3.13.0",
+    "hosts": [
+      "www.python.org",
+      "docs.python.org"
+    ],
+    "question": "When did Python 3.13.0 final ship, and what was the status of the free-threaded build in that release?"
+  },
+  {
+    "id": "releases-2a",
+    "category": "releases",
+    "topic": "Node.js major releases",
+    "hosts": [
+      "nodejs.org"
+    ],
+    "question": "For the Node.js 20 release line, give its first release date and its LTS codename."
+  },
+  {
+    "id": "releases-2b",
+    "category": "releases",
+    "topic": "Node.js major releases",
+    "hosts": [
+      "nodejs.org"
+    ],
+    "question": "For the Node.js 22 release line, give its first release date and its LTS codename."
+  },
+  {
+    "id": "regional-1a",
+    "category": "regional",
+    "topic": "Stripe Payments US",
+    "hosts": [
+      "stripe.com",
+      "www.stripe.com"
+    ],
+    "question": "For US merchants on standard online domestic card pricing, give the percentage and fixed USD fee. Exclude Terminal."
+  },
+  {
+    "id": "regional-1b",
+    "category": "regional",
+    "topic": "Stripe Payments US",
+    "hosts": [
+      "stripe.com",
+      "www.stripe.com"
+    ],
+    "question": "For US merchants on standard ACH Direct Debit pricing, give the percentage and maximum USD fee per transaction."
+  },
+  {
+    "id": "regional-2a",
+    "category": "regional",
+    "topic": "Shopify US plans",
+    "hosts": [
+      "shopify.com",
+      "www.shopify.com"
+    ],
+    "question": "For US Basic billed annually, state the monthly equivalent in USD and the third-party transaction fee percentage."
+  },
+  {
+    "id": "regional-2b",
+    "category": "regional",
+    "topic": "Shopify US plans",
+    "hosts": [
+      "shopify.com",
+      "www.shopify.com"
+    ],
+    "question": "For US Advanced billed annually, state the monthly equivalent in USD and the third-party transaction fee percentage."
+  }
+]
