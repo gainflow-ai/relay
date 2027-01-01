@@ -9,7 +9,7 @@ Measure the price of an answer a reviewer can verify. A fast reader can save dow
 1. **WebFetch vs isolated Relay** measures how a change of tool and instructions affects the entire session. The baseline uses native WebFetch. Isolated Relay asks the agent to try Relay first, gives each session an empty, private store and allows WebFetch as a fallback.
 2. **Isolated vs shared Relay** changes only whether sessions can read each other's public documents. The tool, prompt, fallback and model settings stay identical. This is the comparison that estimates the value of sharing.
 
-Both Relay arms ask for a URL and question in a single call. Cache reuse is automatic. Count any separate offline lookups, alternate URLs and fallback calls in the session cost. When a different page is returned, check evidence against the actual source.
+Both Relay arms use the [compact tool](../README.md#compact-mcp-for-research) with a URL and question in a single call. Cache reuse is automatic. Count alternate URLs, retries and fallback calls in the session cost. This profile requires a URL on every call. It does not expose offline pin or question-only lookups. When a different page is returned, check evidence against the actual source.
 
 Each question is assigned to all three arms. We ask for two facts with a source and short quote for each. Agents get a topic and question without a URL, injected answer, or WebSearch. Official host permissions constrain navigation. The model still needs to choose a page. This is guided discovery within known publishers. The test does not measure unrestricted search.
 

@@ -7,6 +7,7 @@ import math
 from base import digest, validate, norm
 from evidence import indexed, plain
 from pathlib import Path
+from focus import clean_query, windows, FULL_DATE, MONEY
 
 SKIP = set(
     """a about additional after all allowed an amount and are as at average be billed by can current default did do does for from give how if in included includes including into is it limit limits many maximum minimum month monthly number of on one or overall per plan plans pricing size that the this tier to unit usd use what when which with without would year your""".split()
@@ -205,6 +206,7 @@ BOILERPLATE = re.compile(
 
 
 def facets(question):
+    question = clean_query(question)
     numbered = re.split(r"(?:^|\s)(?:\(\d{1,2}\)|\d{1,2}[.)])\s+", question)
     if 3 <= len(numbered) <= 4 and all(s.strip() for s in numbered[1:]):
         return [s.strip() for s in numbered[1:]]
@@ -219,7 +221,10 @@ def facets(question):
     if len(sentences) > 1 and re.search(
         r"^(give|state|find|report|what|when|how|which)\b", sentences[-1], re.I
     ):
-        question = sentences[-1]
+        if not re.search(
+            r"(?i)\b(?:verbatim|quote|exact wording|citation)\b", sentences[-1]
+        ):
+            question = sentences[-1]
     parts = re.split(r"(?i)\s*(?:[?;]|\band\b|\bversus\b)\s*", question)
     parts = [s for s in parts if meaningful(s.strip())]
     return parts[:3] if len(parts) > 1 else [question]
@@ -263,10 +268,51 @@ def context_score(row, query, terms, common):
         r"(?:\s[:=]\s|\s+if\s+|\s+will\s+|¶)", visible
     ):
         value += 0.24
+    if row["heading"] and "|" in visible:
+        cells = [c.strip() for c in visible.split("|") if c.strip()]
+        if cells:
+            if terms.intersection(tokens(cells[0])):
+                value += 1.8
+                if len(cells[0]) < 35 and re.search(r"\d", visible):
+                    value += 1.1
+            if any(
+                w in terms for w in ("price", "overage", "base", "cost")
+            ) and MONEY.search(visible):
+                value += 1
+    if FULL_DATE.search(visible) and re.search(
+        r"(?i)\b(?:date|born|release|released|published|when)\b", query
+    ):
+        value += 1.3
+    if re.search(r"(?i)\b(?:flags?|options?|switches)\b", query) and FLAG.search(
+        visible
+    ):
+        value += 2.4
     return value
 
 
 def choose(root, docs, qs, strict=False, budget=2100):
+    focus = []
+    if not strict and len(docs) == 1 and len(qs) == 1:
+        question = clean_query(qs[0])
+        focus = windows(docs[0], question)
+        # When every named flag is covered, emitting unrelated alternatives
+        # only fills the context window. Keep the exact source spans.
+        flags = set(FLAG.findall(question))
+        if (
+            focus
+            and flags
+            and flags.issubset({v for r in focus for v in FLAG.findall(r["text"])})
+            and sum(len(r["text"]) for r in focus) <= budget
+        ):
+            return focus, "use"
+        codes = set(re.findall(r"(?<![\w.,])\d{3}(?![\w]|[.,]\d)", question))
+        if (
+            focus
+            and len(codes) > 1
+            and all(any(code in r["text"] for r in focus) for code in codes)
+            and sum(len(r["text"]) for r in focus) <= budget
+        ):
+            return focus, "use"
     rows = [x for d in docs for x in source(root, d)]
     if not strict and len(qs) == 1:
         qs = facets(qs[0])
@@ -311,6 +357,14 @@ def choose(root, docs, qs, strict=False, budget=2100):
                 and f.intersection(tokens(row["text"].split("|")[1]))
             ):
                 val += 0.45
+            if h and not strict:
+                val += 1.2 * len(h & f)
+            if (
+                not strict
+                and re.search(r"[a-fA-F0-9]{32,}", row["text"])
+                and not re.search(r"(?i)hash|digest|checksum", q)
+            ):
+                val -= 10
             val -= len(row["text"]) / 900
             val += context_score(row, q, f, common)
             val += anchors(row["text"], q) + 1.1 * compactness(t, f)
@@ -344,6 +398,10 @@ def choose(root, docs, qs, strict=False, budget=2100):
         order = [(j, 0) for j in range(min(2, len(rows)))]
     selected = []
     cost = 0
+    for y in focus:
+        if cost + len(y["text"]) <= budget:
+            selected.append(y)
+            cost += len(y["text"])
     for n, i in dict.fromkeys(order):
         y = narrow(
             rows[n], keys[i], 260 if strict else 263 if len(qs) > 1 else 282, qs[i]
@@ -364,6 +422,16 @@ def choose(root, docs, qs, strict=False, budget=2100):
             if not selected or y["heading"] != selected[-1]["heading"]
             else 0
         )
+        if not strict and selected and cost >= 525 and len(selected) >= len(qs):
+            break
+        if (
+            focus
+            and not strict
+            and selected
+            and cost >= 340
+            and len(selected) >= len(qs)
+        ):
+            break
         if cost + size > budget:
             continue
         selected.append(y)

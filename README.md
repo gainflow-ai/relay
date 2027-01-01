@@ -70,6 +70,18 @@ python3 swarm.py stats .relay-docs my-project developers.cloudflare.com
 - `local` and `empty` count question-only lookups. `pinned` counts explicit snapshot reads.
 - A successful read is reusable for 30 minutes. Failed reads have a 20-second backoff. Pins and local data stay on disk until you remove the directory.
 
+## Compact MCP for research
+
+If each agent can choose a URL, generate a smaller tool definition for that project.
+
+```sh
+python3 swarm.py compact-config .relay-docs my-project developers.cloudflare.com
+```
+
+This enables `RELAY_COMPACT=1` for the server. Each call needs both `url` and `question`. Relay checks the same private cache. The result retains the returned URL, snapshot pin, passage text, table headings and any alternate-source or market information. Compact responses omit timestamps and character offsets. To inspect offsets or reopen a pin, use the regular configuration with the same directory, name, reader mode, market and host list.
+
+Name flags, codes and version numbers in the question if you know them. Relay looks for the exact spelling and case of command options. It also looks for labeled values and nearby dates. Always verify that a passage supports the answer under the right conditions. A mention, an example and a definition can all contain the same token.
+
 ## Regional pricing
 
 A US pricing question can land on a page in the wrong currency. This optional mode tries the local reader first. If the returned document lacks the expected currency hint or has an unsuccessful status, Relay can request a country-specific copy through the [Gainflow API](https://gainflow.ai). It sends the public URL and retrieval options. Questions and other agents' answers stay out of that request.

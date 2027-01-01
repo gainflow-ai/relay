@@ -63,7 +63,7 @@ def prompt(t, arm):
     read = (
         "Use WebFetch."
         if arm == "webfetch"
-        else "Use mcp__relay__read with url and question together first. Use WebFetch if needed."
+        else "Use mcp__relay__read first. WebFetch only for missing evidence."
     )
     return (
         f"Research {t['topic']} on official public sources only. {t['question']}\n"
@@ -78,7 +78,7 @@ def command(t, arm, root, model):
     permissions = [f"WebFetch(domain:{host})" for host in t["hosts"]]
     servers = {"mcpServers": {}}
     if arm != "webfetch":
-        servers = config(root, "study", t["hosts"])
+        servers = config(root, "study", t["hosts"], compact=True)
         permissions.append("mcp__relay__read")
     return [
         "claude",
