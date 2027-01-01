@@ -74,6 +74,7 @@ def get_doc(folder, exe, url):
             started=started,
             received=time.time(),
             status=record["status"],
+            **{k: record[k] for k in ("paths", "moved") if k in record},
             size=record["bytes"],
             engine_ms=record["ms"],
             provider="local",

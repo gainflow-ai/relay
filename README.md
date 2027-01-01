@@ -6,7 +6,7 @@ One agent checks storage pricing, another checks retrieval fees, a third verifie
 
 Built by [Gainflow](https://gainflow.ai). Local Rust reader, Python MCP server, no account needed. Experimental.
 
-[Run the demo](#run-the-demo) · [Connect an agent](#connect-an-agent) · [Benchmark design](bench/README.md) · [Regional pricing](#regional-pricing)
+[Run the demo](#run-the-demo) · [Claude Code and Codex](#share-one-page-between-claude-code-and-codex) · [Benchmark design](bench/README.md) · [Regional pricing](#regional-pricing)
 
 ## Run the demo
 
@@ -26,6 +26,37 @@ python3 demo.py 100 https://developers.cloudflare.com/r2/pricing/ \
 This deliberately maximizes overlap. A reader start can involve redirects. The counts measure local work, not HTTP traffic, answer accuracy or model savings. The demo uses no LLM, browser profile or Gainflow API. The [research benchmark](bench/README.md) asks what happens when agents choose sources themselves.
 
 Want to try different kinds of pages? [Inspect seven public URLs across six categories](bench/README.md#inspect-seven-pages-without-a-model) and compare a broad question with narrower offline follow-ups.
+
+## Share one page between Claude Code and Codex
+
+After building the reader, start each client in a separate terminal. Use the same name and exact public hosts.
+
+```sh
+python3 relay.py claude notes git-scm.com
+python3 relay.py codex notes git-scm.com
+```
+
+Ask Claude Code to use Relay to find the short output option in the Git status manual. In Codex, ask Relay which option shows branch tracking in the same manual. The second client can read the first client's snapshot. To check whether they actually reused it, run this from a third terminal.
+
+```sh
+python3 relay.py stats notes git-scm.com
+```
+
+Look for one `reader_starts` and one or more `hit` events when both agents choose the same URL. Compare the returned pins to verify the version. A fresh client can start a new read if it chooses a different address. The launcher passes the MCP server to this invocation only. It leaves other tools, permissions and user settings in place. The Claude launcher also appends brief tool guidance. In Codex, explicitly ask for Relay. Your client may ask you to approve the tool. Sessions with a model use that client's subscription or API account.
+
+To try it with no model, supply one public URL and a short question. This uses a scope containing only the URL's host.
+
+```sh
+python3 relay.py read notes https://git-scm.com/docs/git-status "How do I include branch information?"
+```
+
+The launcher uses local reads only. It never enables the optional Gainflow service. Cache files live under the system temporary directory for your user ID. Set `RELAY_STORE` to the same private directory in each terminal to choose another location. Use one name per trusted team. A shared scope allows every participant to read the public documents already fetched there. Deleting the store also deletes the archived pins.
+
+## When an agent guesses a broken address
+
+A missing page (404 or 410) does not trigger a paid provider attempt. Relay remembers it for up to two minutes. It can reuse a matching local page or try one local alternative, such as a matching public link from the error page or the parent release index. Error text is never evidence. For an explicit redirect between an apex host and its www counterpart, both hosts must be in the allowed set. Relay will not chase another cross-host move. The default Rust reader still enforces same-origin redirects.
+
+If you see `requested_url`, check the returned `url` before citing anything. A recovered index may cover a different version or plan. The counters `missing_path`, `negative_hit`, `candidate` and `recovered` distinguish an observed missing page, a cached failure, an alternative lookup and a successful document read. A recovered page is only a candidate for evidence.
 
 ## Connect an agent
 
@@ -84,7 +115,7 @@ Name flags, codes and version numbers in the question if you know them. Relay lo
 
 ## Regional pricing
 
-A US pricing question can land on a page in the wrong currency. This optional mode tries the local reader first. If the returned document lacks the expected currency hint or has an unsuccessful status, Relay can request a country-specific copy through the [Gainflow API](https://gainflow.ai). It sends the public URL and retrieval options. Questions and other agents' answers stay out of that request.
+A US pricing question can land on a page in the wrong currency. This optional mode tries the local reader first. If the returned document lacks the expected currency hint or a read fails for a reason other than a missing page or host move, Relay can request a country-specific copy through the [Gainflow API](https://gainflow.ai). It sends the public URL and retrieval options. Questions and other agents' answers stay out of that request.
 
 ```sh
 python3 swarm.py market-config .relay-region shop US USD 2 stripe.com

@@ -33,6 +33,10 @@ struct Job {
 struct Page {
     id: u64,
     status: u16,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    paths: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    moved: Option<String>,
     bytes: usize,
     ms: u64,
     text: String,
@@ -117,6 +121,16 @@ fn allowed(u: &Url) -> bool {
         .map(public)
         .unwrap_or(!host.eq_ignore_ascii_case("localhost"))
 }
+fn www_move(from: &Url, to: &Url) -> bool {
+    let a = from.host_str().unwrap_or_default();
+    let b = to.host_str().unwrap_or_default();
+    allowed(to)
+        && to.scheme() == "https"
+        && to.query().is_none()
+        && to.fragment().is_none()
+        && (a.strip_prefix("www.") == Some(b) || b.strip_prefix("www.") == Some(a))
+}
+
 fn client() -> Client {
     Client::builder()
         .no_proxy()
@@ -134,7 +148,14 @@ fn client() -> Client {
                     .first()
                     .is_some_and(|u| u.origin() == a.url().origin())
             {
-                a.error("invalid redirect")
+                // Return only an observable www/apex move. Never follow it here.
+                if a.previous().len() < 7
+                    && a.previous().first().is_some_and(|u| www_move(u, a.url()))
+                {
+                    a.stop()
+                } else {
+                    a.error("invalid redirect")
+                }
             } else {
                 a.follow()
             }
@@ -147,6 +168,7 @@ fn client() -> Client {
 struct Visible {
     out: String,
     start_main: Option<usize>,
+    error_links: Option<Vec<String>>,
     refresh: Option<String>,
     skip: Option<(String, u32)>,
     scripts: usize,
@@ -174,6 +196,26 @@ impl TokenSink for Sink {
                     && v.skip.as_ref().is_some_and(|(k, _)| k == "head")
                 {
                     v.skip = None;
+                }
+                if start && n == "a" && v.skip.is_none() {
+                    if let Some(paths) = v.error_links.as_mut() {
+                        if paths.len() < 180 {
+                            if let Some(href) =
+                                tag.attrs.iter().find(|a| a.name.local.as_ref() == "href")
+                            {
+                                let path = href.value.as_ref();
+                                if path.starts_with('/')
+                                    && !path.starts_with("//")
+                                    && path.len() <= 300
+                                    && path
+                                        .bytes()
+                                        .all(|b| b.is_ascii_alphanumeric() || b"/._~-".contains(&b))
+                                {
+                                    paths.push(path.to_owned());
+                                }
+                            }
+                        }
+                    }
                 }
                 let active = v.skip.as_ref().map(|(k, _)| k == "head").unwrap_or(true);
                 if n == "title" && v.skip.as_ref().is_some_and(|x| x.0 == "head") {
@@ -438,6 +480,18 @@ fn stream(
         v.refresh.clone(),
     )
 }
+// An error page is navigation only. Its text must never enter a document.
+fn paths_from_error(bytes: &[u8]) -> Vec<String> {
+    let sink = Sink::default();
+    sink.0.borrow_mut().error_links = Some(Vec::new());
+    let tok = Tokenizer::new(sink, Default::default());
+    let queue = BufferQueue::default();
+    queue.push_back(String::from_utf8_lossy(bytes).as_ref().into());
+    let _ = tok.feed(&queue);
+    tok.end();
+    tok.sink.0.into_inner().error_links.unwrap_or_default()
+}
+
 fn compact(s: &str) -> String {
     let mut out = String::with_capacity(s.len().min(250000));
     for w in s.split_whitespace() {
@@ -598,7 +652,36 @@ async fn fetch_once(c: &Client, job: &Job, renderer: Option<(Client, Arc<Semapho
         }
     };
     p.status = response.status().as_u16();
+    if matches!(p.status, 301 | 302 | 303 | 307 | 308) {
+        p.moved = response
+            .headers()
+            .get("location")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|s| response.url().join(s).ok())
+            .filter(|to| www_move(response.url(), to))
+            .map(|to| to.to_string());
+        p.reason = "redirect";
+        return p;
+    }
     if p.status >= 400 {
+        if matches!(p.status, 404 | 410)
+            && response
+                .headers()
+                .get("content-type")
+                .and_then(|h| h.to_str().ok())
+                .is_some_and(|h| h.starts_with("text/html"))
+        {
+            let mut raw = Vec::new();
+            const LIMIT: usize = 160 * 1024;
+            while raw.len() < LIMIT {
+                let Ok(Some(chunk)) = response.chunk().await else {
+                    break;
+                };
+                raw.extend_from_slice(&chunk[..chunk.len().min(LIMIT - raw.len())]);
+            }
+            p.bytes = raw.len();
+            p.paths = paths_from_error(&raw);
+        }
         p.reason = "status";
         return p;
     }
@@ -905,5 +988,35 @@ mod native_r5_tests {
         )
         .0;
         assert!(s.starts_with("Start") && s.contains("␞") && s.ends_with("End of reference"));
+    }
+}
+
+#[cfg(test)]
+mod address_tests {
+    use super::*;
+    #[test]
+    fn only_observed_paths() {
+        let html=br#"<script>var x='<a href="/bad">';</script><a href="/docs/one">link</a><a href="//other.org/path"><a href="/?token=drop"><a href="/path%2fother"><a href="https://other.org/test">"#;
+        assert_eq!(paths_from_error(html), vec!["/docs/one"]);
+        assert_eq!(
+            paths_from_error(&b"<a href='/one'>link</a>".repeat(300)).len(),
+            180
+        );
+    }
+    #[test]
+    fn narrow_host_moves() {
+        let u = Url::parse("https://example.org/a").unwrap();
+        assert!(www_move(
+            &u,
+            &Url::parse("https://www.example.org/doc").unwrap()
+        ));
+        for dest in [
+            "https://other.example.org",
+            "https://www.example.org/a?a=1",
+            "http://www.example.org/",
+            "https://www.example.org.other.example/",
+        ] {
+            assert!(!www_move(&u, &Url::parse(dest).unwrap()));
+        }
     }
 }
